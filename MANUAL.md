@@ -151,6 +151,8 @@ Crie um projeto fictício de Analista Administrativo, pré-edital, duas horas di
 
 app.py contém a interface; engine.py, o motor de planejamento; ai.py, a integração OpenAI; requirements.txt, as dependências; test_engine.py e test_app.py, os testes; iniciar.bat, a inicialização Windows.
 
+As versões do `requirements.txt` estão fixadas nas que foram testadas (Python 3.11 a 3.14), para que uma versão nova de biblioteca não quebre a hospedagem sem aviso. Para atualizar, altere o arquivo, rode os testes e só então publique.
+
 Após instalar dependências, execute no ambiente virtual:
 
 ~~~bash
