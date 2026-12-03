@@ -1,0 +1,35 @@
+"""Testes de interface com o AppTest do Streamlit (não precisam de rede nem de WebSocket)."""
+import os, sys, warnings
+sys.path.insert(0,os.path.dirname(__file__)); warnings.filterwarnings('ignore')
+from streamlit.testing.v1 import AppTest
+import engine as e
+APP=os.path.join(os.path.dirname(os.path.abspath(__file__)),'app.py')
+PAGES=['Projetos','Painel','Documentos','Edital verticalizado','Plano de estudos','Questões e simulados','Registro e revisões','Tutor IA','Dados e configuração']
+
+def nav(at): return [r for r in at.radio if r.label=='Navegação'][0]
+def project():
+    p=e.new_project('X','Analista','Cebraspe',2,[0,1,2,3,4,5],'2027-03-01');p['subjects']=[e.subject('Português','Crase\nSintaxe',2,2),e.subject('Direito','Atos\nPoderes',1,4)]
+    txt='1. Qual?\nA) um\nB) dois\n2. Outra?\nA) x\nB) y';p['docs']=[dict(id='d1',name='prova.txt',kind='Prova',text=txt,digest='a'),dict(id='d2',name='ed.txt',kind='Edital',text='LÍNGUA PORTUGUESA: Crase; Sintaxe',digest='b')]
+    p['questions']=e.parse_questions(txt,'d1')
+    for q in p['questions']:q['answer']='A';q['origin']='Importada — revisada'
+    return p
+
+def test_all_pages_without_and_with_data(monkeypatch):
+    monkeypatch.delenv('APP_ACCESS_CODE',raising=False)
+    at=AppTest.from_file(APP,default_timeout=60).run();assert not at.exception
+    for pg in PAGES:nav(at).set_value(pg).run();assert not at.exception,pg
+    p=project();at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.run()
+    for pg in PAGES:nav(at).set_value(pg).run();assert not at.exception,pg
+
+def test_access_code_accepts_accents_without_crashing(monkeypatch):
+    monkeypatch.setenv('APP_ACCESS_CODE','sênha-çã')
+    at=AppTest.from_file(APP,default_timeout=30).run()
+    at.text_input[0].set_value('errada-ç');at.button[0].click().run();assert not at.exception and at.error
+    at.text_input[0].set_value('sênha-çã');at.button[0].click().run();assert not at.exception and at.session_state.authorized
+
+def test_answering_same_question_three_times_scores_once(monkeypatch):
+    monkeypatch.delenv('APP_ACCESS_CODE',raising=False)
+    p=project();at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.run();nav(at).set_value('Questões e simulados').run()
+    for _ in range(3):
+        r=[x for x in at.radio if x.label=='Sua resposta'][0];r.set_value(r.options[0]);[b for b in at.button if b.label=='Responder'][0].click().run()
+    assert len(at.session_state.projects[0]['attempts'])==3 and e.stats(at.session_state.projects[0])['total']==1

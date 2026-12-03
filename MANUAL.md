@@ -89,13 +89,13 @@ Selecione a data de início em Plano de estudos. O motor gera uma janela de sete
 | Cobertura pendente | 15% |
 | Incidência informada | 15% |
 
-Sem incidência, os demais pesos são renormalizados. O domínio estimado combina nível declarado e respostas válidas, com suavização de cinco observações iniciais. O plano recalcula prioridades conforme os dados mudam. Nas duas últimas semanas antes da prova, privilegia questões e revisão. Um tópico pendente pode repetir-se em blocos sucessivos. A fase pré/pós-edital não altera diretamente os pesos nesta versão. Não é um calendário integral até a prova.
+Sem incidência, os demais pesos são renormalizados. O domínio estimado combina nível declarado e respostas válidas, com suavização de cinco observações iniciais. O plano recalcula prioridades conforme os dados mudam. Nas duas últimas semanas antes da prova, privilegia questões e revisão. Cada disciplina percorre seus tópicos pendentes, cerca de 60 minutos por tópico. A fase pré/pós-edital não altera diretamente os pesos nesta versão. Não é um calendário integral até a prova.
 
 ## 9. Questões e gabaritos
 
 Importe a prova, selecione-a e clique em Extrair questões de múltipla escolha. Importe o gabarito oficial separadamente, escolha a prova correspondente e clique em Vincular gabarito preliminar.
 
-Em Questões e simulados, selecione uma questão, abra Revisar e classificar questão, confira o gabarito, atribua disciplina e confirme a revisão. Escolha sua alternativa e clique em Responder. Questões anuladas ou sem correção validada não pontuam. Também é possível cadastrar manualmente questões, fontes e comentários.
+Em Questões e simulados, selecione uma questão, abra Revisar e classificar questão, confira o gabarito, atribua disciplina e confirme a revisão. Escolha sua alternativa e clique em Responder. Questões anuladas ou sem correção validada não pontuam, e só a primeira resposta corrigida de cada questão entra no aproveitamento. Também é possível cadastrar manualmente questões, fontes e comentários.
 
 A extração é preliminar, até 300 questões por prova, e não cobre todos os formatos. A incidência deve ser informada pelo candidato; simulado cronometrado não está implementado.
 
@@ -149,7 +149,7 @@ Crie um projeto fictício de Analista Administrativo, pré-edital, duas horas di
 
 ## 16. Manutenção
 
-app.py contém a interface; engine.py, o motor de planejamento; ai.py, a integração OpenAI; requirements.txt, as dependências; test_engine.py, os testes; iniciar.bat, a inicialização Windows.
+app.py contém a interface; engine.py, o motor de planejamento; ai.py, a integração OpenAI; requirements.txt, as dependências; test_engine.py e test_app.py, os testes; iniciar.bat, a inicialização Windows.
 
 Após instalar dependências, execute no ambiente virtual:
 
@@ -158,7 +158,7 @@ python -m pip install pytest
 python -m pytest -q
 ~~~
 
-Testes unitários não substituem testes completos da interface, da API e de segurança.
+Os testes (`test_engine.py` e `test_app.py`, este com o `AppTest` do Streamlit) não substituem testes no navegador, no Windows, com a API real e na hospedagem.
 
 ## 17. Limitações
 

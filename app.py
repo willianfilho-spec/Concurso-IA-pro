@@ -16,7 +16,7 @@ if access and not st.session_state.get('authorized'):
     with st.form('access'):
         password=st.text_input('Código de acesso',type='password'); submitted=st.form_submit_button('Entrar')
     if submitted:
-        if hmac.compare_digest(password.encode(),access.encode()):st.session_state.authorized=True;st.rerun()
+        if hmac.compare_digest(password.encode('utf-8'),access.encode('utf-8')):st.session_state.authorized=True;st.rerun()
         else:st.error('Código inválido.')
     st.stop()
 
@@ -52,7 +52,7 @@ with st.sidebar:
     if ids:st.selectbox('Projeto ativo',ids,format_func=lambda x:next(p['name'] for p in projects if p['id']==x),key='selected')
     page=st.radio('Navegação',['Projetos','Painel','Documentos','Edital verticalizado','Plano de estudos','Questões e simulados','Registro e revisões','Tutor IA','Dados e configuração'])
     st.divider();st.caption('Dados isolados por sessão. Exporte seu backup antes de fechar o aplicativo. Não há conta ou banco de dados nesta versão.')
-    st.download_button('Salvar backup JSON',backup(),'concurso_backup.json','application/json',use_container_width=True)
+    st.download_button('Salvar backup JSON',backup(),'concurso_backup.json','application/json',width='stretch')
 p=next((p for p in projects if p['id']==st.session_state.get('selected')),None)
 st.title(page)
 if page=='Projetos':
@@ -66,7 +66,7 @@ if page=='Projetos':
         if not name.strip() or not days:st.error('Informe concurso e dias de estudo.')
         else:projects.append(e.new_project(name.strip(),cargo,banca,hours,[labels.index(d) for d in days],exam.isoformat() if known else '',phase));st.success('Projeto criado. Selecione-o na barra lateral.');st.rerun()
     if projects:
-        st.subheader('Seus projetos');st.dataframe([{'Concurso':x['name'],'Cargo':x['cargo'],'Banca':x['banca'],'Horas/semana':x['hours']*len(x['days']),'Disciplinas':len(x['subjects'])} for x in projects],hide_index=True,use_container_width=True)
+        st.subheader('Seus projetos');st.dataframe([{'Concurso':x['name'],'Cargo':x['cargo'],'Banca':x['banca'],'Horas/semana':x['hours']*len(x['days']),'Disciplinas':len(x['subjects'])} for x in projects],hide_index=True,width='stretch')
         if p:
             with st.expander('Editar projeto ativo'):
                 with st.form('edit'+p['id']):
@@ -116,6 +116,7 @@ else:
                 if a.button('Extrair disciplinas por padrões'):st.session_state['suggest_'+d['id']]=e.heuristic_syllabus(d['text'])
                 if b.button('Analisar com IA',disabled=not ai_ready):
                     if st.session_state.get('consent'):
+                        if len(d['text'])>90000:st.warning(f"Documento com {len(d['text']):,} caracteres: a IA lerá só os primeiros 90.000. Disciplinas do restante não serão sugeridas; confira o edital.".replace(',','.'))
                         result=safe_ai('',d['text'],True)
                         if result is not None:st.session_state['suggest_'+d['id']]=result
                     else:st.warning('Autorize o envio de texto à API abaixo.')
@@ -156,7 +157,7 @@ else:
         st.write('O plano é recalculado ao alterar disciplinas, disponibilidade ou desempenho. Blocos de até 30 minutos, sem exceder o orçamento de horas.')
         start=st.date_input('Início do ciclo',value=date.today());rows=e.plan(p,start)
         if rows:
-            st.dataframe(rows,hide_index=True,use_container_width=True);st.metric('Horas planejadas nos próximos 7 dias',sum(r['Minutos'] for r in rows)/60)
+            st.dataframe(rows,hide_index=True,width='stretch');st.metric('Horas planejadas nos próximos 7 dias',sum(r['Minutos'] for r in rows)/60)
             import csv,io
             buf=io.StringIO();writer=csv.DictWriter(buf,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows);st.download_button('Exportar plano CSV',buf.getvalue().encode('utf-8-sig'),'plano_estudos.csv','text/csv')
         else:st.info('Cadastre disciplinas e confira os dias disponíveis e a data da prova.')
@@ -185,7 +186,7 @@ else:
                 if valid:st.success('Correto!') if correct else st.error('Incorreto. Gabarito: '+q['answer']);st.write(q['explanation'] or 'Sem comentário cadastrado.')
                 else:st.info('Resposta registrada sem pontuação: gabarito não validado ou questão anulada.')
         else:st.info('Importe uma prova ou cadastre questões manualmente.')
-        st.subheader('Resultado acumulado');x=e.stats(p);st.write(f"{x['correct']} acertos em {x['total']} respostas corrigidas. Nesta versão, pratique as questões individualmente; simulado cronometrado ainda não implementado.")
+        st.subheader('Resultado acumulado');x=e.stats(p);st.write(f"{x['correct']} acertos em {x['total']} respostas corrigidas. Só a primeira resposta corrigida de cada questão entra no aproveitamento; repetições ficam registradas, mas não pontuam. Nesta versão, pratique as questões individualmente; simulado cronometrado ainda não implementado.")
     elif page=='Registro e revisões':
         s=pick(p['subjects'],'Disciplina estudada',lambda s:s['name'],'study'+p['id']);t=pick(s['topics'],'Tópico estudado',lambda t:t['name'],'topic'+s['id']) if s else None
         if t:
@@ -203,6 +204,7 @@ else:
         st.info('A IA utiliza os tópicos cadastrados e, opcionalmente, um trecho de documento. Pode cometer erros. Confirme legislação e jurisprudência nas fontes oficiais.')
         s=pick(p['subjects'],'Disciplina',lambda s:s['name'],'tutor'+p['id']);t=pick(s['topics'],'Tópico',lambda t:t['name'],'tutort'+s['id']) if s else None
         kind=st.selectbox('Material',['Aula interativa com exemplos','Resumo e revisão ativa','10 questões inéditas comentadas','Flashcards','Treino discursivo']);doc=pick([None]+p['docs'],'Documento de apoio (opcional)',lambda x:x['name'] if x else 'Sem documento','tutord'+p['id']);consent=st.checkbox('Autorizo enviar os dados selecionados à API de IA');
+        if doc and len(doc['text'])>60000:st.caption('O documento de apoio é longo: só os primeiros 60.000 caracteres serão enviados.')
         if st.button('Gerar material',type='primary',disabled=not(ai_ready and t and consent)):
             result=safe_ai('Gere '+kind+' sobre o tópico indicado. Cite apenas fontes verificáveis no texto fornecido; diferencie material inédito e oficial. Não revele gabarito antes das questões; coloque-o em seção final.',f"Concurso: {p['name']}; banca: {p['banca']}; disciplina: {s['name']}; tópico: {t['name']}.\n"+(doc['text'][:60000] if doc else ''))
             if result:p['materials'].append(dict(id=e.uid(),title=kind+' — '+t['name'],text=result));st.success('Material gerado.')

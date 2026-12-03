@@ -29,3 +29,43 @@ def test_backup():
 
 def test_adaptation():
     p=sample();s=p['subjects'][0];before=next(x['mastery'] for x in e.priorities(p) if x['id']==s['id']);p['attempts']=[{'subject_id':s['id'],'correct':True} for _ in range(10)];after=next(x['mastery'] for x in e.priorities(p) if x['id']==s['id']);assert after>before
+
+# ---- regressões encontradas no teste da interface (03/12/2026) ----
+def test_key_ignores_prose_and_reads_tables():
+    assert e.parse_key('1. A banca divulgou o resultado')=={}
+    assert e.parse_key('01 A 02 C 03 B')=={'1':'A','2':'C','3':'B'}
+    assert e.parse_key('Questão Gabarito\n1 A\n2 C\n3 - ANULADA\n4) E')=={'1':'A','2':'C','3':'ANULADA','4':'E'}
+    assert e.parse_key('1 - B')=={'1':'B'}
+
+def test_syllabus_stops_at_unknown_header_and_reads_nocoes():
+    txt='LÍNGUA PORTUGUESA: Crase; Sintaxe\nNOÇÕES DE INFORMÁTICA: Redes; Segurança\nDAS DISPOSIÇÕES FINAIS\nO candidato deve comparecer com 1 hora de antecedência.'
+    r=e.heuristic_syllabus(txt)
+    assert [s['name'] for s in r]==['Língua Portuguesa','Noções De Informática']
+    assert r[0]['topics']==['Crase','Sintaxe'] and r[1]['topics']==['Redes','Segurança']
+
+def test_plan_cycles_through_pending_topics():
+    p=e.new_project('T',hours=2);p['subjects']=[e.subject('Português','Crase\nSintaxe\nRegência\nPontuação')]
+    topics=[x['Tópico'] for x in e.plan(p,date(2026,12,7))]
+    assert set(topics)=={'Crase','Sintaxe','Regência','Pontuação'}
+    assert sum(x['Minutos'] for x in e.plan(p,date(2026,12,7)))==720
+
+def test_repeated_answers_do_not_inflate_stats():
+    p=sample();s=p['subjects'][0];m0=e.priorities(p)[0]['mastery']
+    p['attempts']=[dict(question_id='q1',subject_id=s['id'],correct=True) for _ in range(10)]
+    assert e.stats(p)['total']==1 and e.stats(p)['accuracy']==1.0
+    p['attempts'].append(dict(question_id='q2',subject_id=s['id'],correct=False));assert e.stats(p)['total']==2
+
+def test_unscored_then_scored_counts_once():
+    p=sample();s=p['subjects'][0]
+    p['attempts']=[dict(question_id='q1',subject_id=s['id'],correct=None),dict(question_id='q1',subject_id=s['id'],correct=True),dict(question_id='q1',subject_id=s['id'],correct=False)]
+    assert e.stats(p)['total']==1 and e.stats(p)['correct']==1
+
+def test_backup_rejects_records_the_app_cannot_read():
+    import pytest
+    p=sample();p['sessions']=[{'date':'2026-12-01'}]
+    with pytest.raises(ValueError):e.validate_backup({'version':1,'projects':[p]})
+    p=sample();p['sessions']=[{'date':'2026-12-01','subject':'a','topic':'b','minutes':'x'}]
+    with pytest.raises(ValueError):e.validate_backup({'version':1,'projects':[p]})
+    p=sample();e.mark_studied(p,p['subjects'][0]['id'],p['subjects'][0]['topics'][0]['id'],30,date(2026,12,3))
+    p['attempts']=[dict(date='2026-12-03',question_id='q',subject_id='s',response='A',correct=True)]
+    assert e.validate_backup({'version':1,'projects':[p]})==[p]
