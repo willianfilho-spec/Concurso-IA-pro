@@ -32,4 +32,16 @@ def test_answering_same_question_three_times_scores_once(monkeypatch):
     p=project();at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.run();nav(at).set_value('Questões e simulados').run()
     for _ in range(3):
         r=[x for x in at.radio if x.label=='Sua resposta'][0];r.set_value(r.options[0]);[b for b in at.button if b.label=='Responder'][0].click().run()
+    assert not at.exception
     assert len(at.session_state.projects[0]['attempts'])==3 and e.stats(at.session_state.projects[0])['total']==1
+
+def test_validated_answer_shows_feedback_and_comment_without_exception(monkeypatch):
+    """Regressão: o if/else de uma linha com st.success/st.error gerava 'If' object has no attribute 'value'."""
+    monkeypatch.delenv('APP_ACCESS_CODE',raising=False)
+    for escolha,esperado in [(0,'Correto!'),(1,'Incorreto. Gabarito: A')]:
+        p=project();p['questions'][0]['explanation']='Comentário da questão.'
+        at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.run();nav(at).set_value('Questões e simulados').run()
+        r=[x for x in at.radio if x.label=='Sua resposta'][0];r.set_value(r.options[escolha]);[b for b in at.button if b.label=='Responder'][0].click().run()
+        assert not at.exception
+        assert esperado in [x.value for x in at.success]+[x.value for x in at.error]
+        assert any('Comentário da questão.' in m.value for m in at.markdown)

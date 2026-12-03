@@ -183,7 +183,10 @@ else:
                 choice=st.radio('Sua resposta',list(q['options']),format_func=lambda k:k+' — '+q['options'][k],index=None);submit=st.form_submit_button('Responder')
             if submit and choice:
                 valid=q['answer'] in q['options'] and q['origin']!='Importada — revisar';correct=choice==q['answer'] if valid else None;p['attempts'].append(dict(date=date.today().isoformat(),question_id=q['id'],subject_id=q['subject_id'],response=choice,correct=correct))
-                if valid:st.success('Correto!') if correct else st.error('Incorreto. Gabarito: '+q['answer']);st.write(q['explanation'] or 'Sem comentário cadastrado.')
+                if valid:
+                    if correct:st.success('Correto!')
+                    else:st.error('Incorreto. Gabarito: '+q['answer'])
+                    st.write(q['explanation'] or 'Sem comentário cadastrado.')
                 else:st.info('Resposta registrada sem pontuação: gabarito não validado ou questão anulada.')
         else:st.info('Importe uma prova ou cadastre questões manualmente.')
         st.subheader('Resultado acumulado');x=e.stats(p);st.write(f"{x['correct']} acertos em {x['total']} respostas corrigidas. Só a primeira resposta corrigida de cada questão entra no aproveitamento; repetições ficam registradas, mas não pontuam. Nesta versão, pratique as questões individualmente; simulado cronometrado ainda não implementado.")
