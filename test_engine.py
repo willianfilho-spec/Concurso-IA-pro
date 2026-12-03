@@ -69,3 +69,21 @@ def test_backup_rejects_records_the_app_cannot_read():
     p=sample();e.mark_studied(p,p['subjects'][0]['id'],p['subjects'][0]['topics'][0]['id'],30,date(2026,12,3))
     p['attempts']=[dict(date='2026-12-03',question_id='q',subject_id='s',response='A',correct=True)]
     assert e.validate_backup({'version':1,'projects':[p]})==[p]
+
+# ---- provas Certo/Errado (Cebraspe) ----
+CE='''PROVA
+51 O ato administrativo é presumidamente legítimo até prova em contrário.
+52 A competência administrativa é, em regra, renunciável pelo agente público.
+Questão 53: Os princípios da administração pública são aplicáveis a todos os Poderes.
+'''
+def test_certo_errado_import_and_key():
+    qs=e.parse_questions(CE,'p1','certo_errado')
+    assert [q['number'] for q in qs]==['51','52','53'] and all(set(q['options'])=={'C','E'} for q in qs)
+    assert all(q['origin']=='Importada — revisar' for q in qs)
+    assert e.parse_key('51 C\n52 E\n53 Certo\n54 Errado')=={'51':'C','52':'E','53':'C','54':'E'}
+    assert e.apply_key(qs,e.parse_key('51 C 52 E 53 Certo'),'p1')==3 and [q['answer'] for q in qs]==['C','E','C']
+
+def test_multipla_format_is_not_confused_with_certo_errado():
+    txt='1. Qual?\nA) um\nB) dois\nC) três'
+    assert len(e.parse_questions(txt,'p'))==1 and e.parse_questions(CE,'p')==[]
+    assert e.parse_questions(txt,'p','certo_errado')==[]  # itens com alternativas A–E não viram Certo/Errado

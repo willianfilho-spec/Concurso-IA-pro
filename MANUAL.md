@@ -56,7 +56,7 @@ MAX_AI_CALLS_PER_SESSION = "10"
 
 Os três primeiros parâmetros são obrigatórios para ativar a IA. Obtenha a chave no [painel OpenAI](https://platform.openai.com/) e escolha modelo compatível com Responses API. Nunca publique a chave ou secrets.toml no GitHub. Salve e reinicie se necessário.
 
-A barra lateral indicará IA configurada, mas é preciso testar uma geração. A API tem custos próprios, separados do ChatGPT. O código de acesso compartilhado não é login individual. O limite padrão de dez chamadas inclui tentativas malsucedidas e pode reiniciar em nova sessão; não é limite global de gastos. Monitore o consumo e proteja o acesso.
+A barra lateral indicará IA configurada, mas é preciso testar uma geração. A API tem custos próprios, separados do ChatGPT. O código de acesso compartilhado não é login individual. O limite padrão de dez chamadas por sessão inclui tentativas malsucedidas e reinicia em nova sessão. Há também um limite diário para todo o aplicativo (`MAX_AI_CALLS_PER_DAY`, padrão 200), que reinicia quando o servidor reinicia. Nenhum dos dois substitui o limite de gastos configurado no painel da OpenAI. Códigos de acesso errados são atrasados em cerca de um segundo por tentativa. Monitore o consumo e proteja o acesso.
 
 ## 5. Criar projeto
 
@@ -93,7 +93,7 @@ Sem incidência, os demais pesos são renormalizados. O domínio estimado combin
 
 ## 9. Questões e gabaritos
 
-Importe a prova, selecione-a e clique em Extrair questões de múltipla escolha. Importe o gabarito oficial separadamente, escolha a prova correspondente e clique em Vincular gabarito preliminar.
+Importe a prova, selecione-a e escolha o formato (múltipla escolha A–E ou Certo/Errado, estilo Cebraspe) e clique em Extrair questões. Em provas Certo/Errado, o gabarito pode usar `C`/`E` ou as palavras Certo/Errado. Importe o gabarito oficial separadamente, escolha a prova correspondente e clique em Vincular gabarito preliminar.
 
 Em Questões e simulados, selecione uma questão, abra Revisar e classificar questão, confira o gabarito, atribua disciplina e confirme a revisão. Escolha sua alternativa e clique em Responder. Questões anuladas ou sem correção validada não pontuam, e só a primeira resposta corrigida de cada questão entra no aproveitamento. Também é possível cadastrar manualmente questões, fontes e comentários.
 

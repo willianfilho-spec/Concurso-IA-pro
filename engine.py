@@ -42,7 +42,17 @@ def heuristic_syllabus(text):
             current['topics'].extend(x.strip() for x in line.split(';') if x.strip())
     return out[:40]
 
-def parse_questions(text, source):
+def parse_ce_questions(text, source):
+    """Itens Certo/Errado (estilo Cebraspe): enunciado numerado, sem alternativas A–E. O candidato revisa a lista depois."""
+    chunks=re.split(r'(?im)^\s*(?:quest[ãa]o\s+|item\s+)?(\d{1,3})\s*[.)\-:]?\s+(?=\S)',text); qs=[]
+    for i in range(1,len(chunks)-1,2):
+        body=re.sub(r'\s+',' ',chunks[i+1]).strip()
+        if len(body)<25 or re.search(r'(?m)\bA\)\s.*\bB\)\s',body):continue
+        qs.append(dict(id=uid(),number=chunks[i],statement=body,options={'C':'Certo','E':'Errado'},answer='',subject_id='',source=source,origin='Importada — revisar',explanation='',format='certo_errado'))
+    return qs[:300]
+
+def parse_questions(text, source, fmt='multipla'):
+    if fmt=='certo_errado':return parse_ce_questions(text,source)
     chunks=re.split(r'(?im)^\s*(?:quest[ãa]o\s+)?(\d{1,3})\s*[.)\-:]\s*',text)
     qs=[]
     for i in range(1,len(chunks)-1,2):
@@ -53,15 +63,15 @@ def parse_questions(text, source):
         qs.append(dict(id=uid(),number=chunks[i],statement=parts[0].strip(),options=options,answer='',subject_id='',source=source,origin='Importada — revisar',explanation=''))
     return qs[:300]
 
-_KEY_LINE=re.compile(r'(?:\s*\d{1,3}\s*[-–.:)]?\s*(?:ANULADA|[A-E])\s*[,;|]?)+')
-_KEY_PAIR=re.compile(r'(\d{1,3})\s*[-–.:)]?\s*(ANULADA|[A-E])(?![A-Za-zÀ-ú])')
+_KEY_LINE=re.compile(r'(?:\s*\d{1,3}\s*[-–.:)]?\s*(?:ANULADA|(?i:certo|errado)|[A-E])\s*[,;|]?)+')
+_KEY_PAIR=re.compile(r'(\d{1,3})\s*[-–.:)]?\s*(ANULADA|(?i:certo|errado)|[A-E])(?![A-Za-zÀ-ú])')
 def parse_key(text):
     """Aceita linhas como '1-B', '1 B', '01 A 02 C 03 B' ou 'ANULADA'. Ignora prosa (ex.: '1. A banca divulgou...')."""
     key={}
     for line in text.splitlines():
         line=line.strip()
         if line and _KEY_LINE.fullmatch(line):
-            for n,a in _KEY_PAIR.findall(line):key[str(int(n))]=a
+            for n,a in _KEY_PAIR.findall(line):key[str(int(n))]={'CERTO':'C','ERRADO':'E'}.get(a.upper(),a)
     return key
 
 def apply_key(questions,key,source):

@@ -1,10 +1,27 @@
-import os, json, hmac, hashlib
+import os, json, hmac, hashlib, threading, time
 from datetime import date, timedelta
 import streamlit as st
 import engine as e
 import ai
 
 st.set_page_config(page_title='CONCURSO IA PRO',page_icon='🎓',layout='wide')
+
+@st.cache_resource
+def shared_state():
+    """Estado compartilhado por todas as sessões deste servidor (reinicia quando o app reinicia)."""
+    return {'lock':threading.Lock(),'day':'','calls':0}
+
+def daily_ai_slot():
+    """Limite global diário de chamadas à IA: protege o orçamento mesmo que cada sessão reinicie o próprio contador."""
+    g=shared_state(); today=date.today().isoformat(); limit=int(secret('MAX_AI_CALLS_PER_DAY','200'))
+    with g['lock']:
+        if g['day']!=today:g['day']=today;g['calls']=0
+        if g['calls']>=limit:raise ValueError('Limite diário de chamadas à IA deste aplicativo atingido.')
+        g['calls']+=1
+
+def slow_down_wrong_code():
+    """Serializa e atrasa códigos errados (cerca de uma tentativa por segundo em todo o servidor)."""
+    with shared_state()['lock']:time.sleep(1)
 
 def secret(name, default=''):
     try:return str(st.secrets.get(name,os.getenv(name,default)))
@@ -17,7 +34,7 @@ if access and not st.session_state.get('authorized'):
         password=st.text_input('Código de acesso',type='password'); submitted=st.form_submit_button('Entrar')
     if submitted:
         if hmac.compare_digest(password.encode('utf-8'),access.encode('utf-8')):st.session_state.authorized=True;st.rerun()
-        else:st.error('Código inválido.')
+        else:slow_down_wrong_code();st.error('Código inválido.')
     st.stop()
 
 key=secret('OPENAI_API_KEY');model=secret('OPENAI_MODEL'); ai_ready=bool(key and model and access)
@@ -29,7 +46,7 @@ def run_ai(task, context, analyze=False):
     if not ai_ready:raise ValueError('IA indisponível: configure a chave, modelo e código de acesso no servidor.')
     limit=int(secret('MAX_AI_CALLS_PER_SESSION','10'))
     if st.session_state.api_calls>=limit:raise ValueError('Limite de chamadas desta sessão atingido.')
-    st.session_state.api_calls+=1
+    daily_ai_slot();st.session_state.api_calls+=1
     return ai.analyze(key,model,context) if analyze else ai.ask(key,model,task,context)
 
 def safe_ai(task,context,analyze=False):
@@ -132,10 +149,12 @@ else:
                             for s in suggestions:
                                 if not any(x['name'].casefold()==s['name'].casefold() for x in p['subjects']):p['subjects'].append(e.subject(s['name'],'\n'.join(s['topics']),s.get('weight') or 1))
                             st.success('Novas disciplinas adicionadas. Confira tópicos e pesos na seção Edital verticalizado.')
-            if d['kind']=='Prova' and st.button('Extrair questões de múltipla escolha'):
-                if any(q['source']==d['id'] for q in p['questions']):st.warning('Esta prova já possui questões importadas.')
-                else:
-                    qs=e.parse_questions(d['text'],d['id']);p['questions'].extend(qs);st.write(f'{len(qs)} questões candidatas. Revise antes de usar; o extrator não cobre todos os formatos.')
+            if d['kind']=='Prova':
+                fmt=st.selectbox('Formato da prova',['Múltipla escolha (A–E)','Certo/Errado (Cebraspe)'],key='fmt'+d['id'])
+                if st.button('Extrair questões'):
+                    if any(q['source']==d['id'] for q in p['questions']):st.warning('Esta prova já possui questões importadas.')
+                    else:
+                        qs=e.parse_questions(d['text'],d['id'],'certo_errado' if fmt.startswith('Certo') else 'multipla');p['questions'].extend(qs);st.write(f'{len(qs)} questões candidatas. Revise antes de usar; o extrator não cobre todos os formatos.')
             if d['kind']=='Gabarito':
                 source=pick([x for x in p['docs'] if x['kind']=='Prova'],'Vincular exclusivamente à prova',lambda x:x['name'],'key'+d['id'])
                 if source and st.button('Vincular gabarito preliminar'):

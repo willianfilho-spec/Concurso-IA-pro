@@ -45,3 +45,35 @@ def test_validated_answer_shows_feedback_and_comment_without_exception(monkeypat
         assert not at.exception
         assert esperado in [x.value for x in at.success]+[x.value for x in at.error]
         assert any('Comentário da questão.' in m.value for m in at.markdown)
+
+def _fake_openai(monkeypatch):
+    import types
+    class R:
+        output_text='Material fictício.'
+    class Resp:
+        def create(self,**kw):return R()
+    class Cli:
+        def __init__(self,**kw):self.responses=Resp()
+    m=types.ModuleType('openai');m.OpenAI=Cli;monkeypatch.setitem(sys.modules,'openai',m)
+
+def test_global_daily_ai_limit_across_sessions(monkeypatch):
+    import streamlit as st
+    st.cache_resource.clear(); _fake_openai(monkeypatch)
+    for k,v in dict(OPENAI_API_KEY='sk-fake',OPENAI_MODEL='m',APP_ACCESS_CODE='segredo',MAX_AI_CALLS_PER_SESSION='10',MAX_AI_CALLS_PER_DAY='2').items():monkeypatch.setenv(k,v)
+    made=[]
+    for _ in range(3):  # três sessões novas; cada uma tem o próprio contador, mas o limite diário é do servidor
+        p=project();at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.session_state.authorized=True;at.run()
+        nav(at).set_value('Tutor IA').run();[c for c in at.checkbox if c.label.startswith('Autorizo')][0].check().run()
+        [b for b in at.button if b.label=='Gerar material'][0].click().run();assert not at.exception
+        made.append(len(at.session_state.projects[0]['materials']))
+    assert made==[1,1,0]
+    st.cache_resource.clear()
+
+def test_certo_errado_import_through_the_interface(monkeypatch):
+    monkeypatch.delenv('APP_ACCESS_CODE',raising=False)
+    p=e.new_project('X','','Cebraspe',2,[0],'');p['subjects']=[e.subject('Adm','Atos',1,3)]
+    p['docs']=[dict(id='d1',name='prova.txt',kind='Prova',text='51 O ato administrativo é presumidamente legítimo até prova em contrário.\n52 A competência administrativa é, em regra, renunciável pelo agente.',digest='a')]
+    at=AppTest.from_file(APP,default_timeout=60);at.session_state.projects=[p];at.session_state.selected=p['id'];at.run();nav(at).set_value('Documentos').run()
+    [s for s in at.selectbox if s.label=='Formato da prova'][0].set_value('Certo/Errado (Cebraspe)').run()
+    [b for b in at.button if b.label=='Extrair questões'][0].click().run();assert not at.exception
+    qs=at.session_state.projects[0]['questions'];assert len(qs)==2 and set(qs[0]['options'])=={'C','E'}
